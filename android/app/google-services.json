@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1033511127292",
+    "project_id": "walletko-a5585",
+    "storage_bucket": "walletko-a5585.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1033511127292:android:df0cbcd555971529876f79",
+        "android_client_info": {
+          "package_name": "com.example.walletko"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1Mx0ZKlyS-XHe6gO9FOEkUjb_HXySrrw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
