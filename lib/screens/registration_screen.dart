@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:walletko/screens/verify_email_screen.dart';
 
 class RegistrationScreen extends StatefulWidget {
   const RegistrationScreen({super.key});
@@ -15,7 +16,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  final _pinController = TextEditingController(); // Added PIN controller
+  final _pinController = TextEditingController();
   bool _isLoading = false;
 
   @override
@@ -25,11 +26,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
-    _pinController.dispose(); // Dispose PIN controller
+    _pinController.dispose();
     super.dispose();
   }
 
-  // Function to validate email format
   String? _validateEmail(String? value) {
     if (value == null || value.isEmpty) {
       return 'Please enter your email address.';
@@ -49,7 +49,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       return;
     }
 
-    // Validate PIN length
     if (_pinController.text.length != 6) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("PIN must be 6 digits.")),
@@ -57,7 +56,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       return;
     }
 
-    // Validate email format before proceeding
     if (_validateEmail(_emailController.text.trim()) != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_validateEmail(_emailController.text.trim())!)),
@@ -91,18 +89,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           'fullName': _fullNameController.text.trim(),
           'email': _emailController.text.trim(),
           'phoneNumber': '+63${_phoneController.text.trim()}',
-          'pin': _pinController.text, // Save the PIN
+          'pin': _pinController.text,
           'createdAt': Timestamp.now(),
           'balance': 0.00,
+          'verificationStatus': 'Unverified',
         });
 
-        // Log out the user immediately after registration
-        await FirebaseAuth.instance.signOut();
+        await user.sendEmailVerification();
 
         if (mounted) {
-          Navigator.of(context).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Registration successful! Please log in.")),
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (context) => const VerifyEmailScreen()),
+            (route) => false,
           );
         }
       }
@@ -171,7 +169,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           border: OutlineInputBorder(),
                         ),
                         keyboardType: TextInputType.emailAddress,
-                        validator: _validateEmail, // Apply email validation here
+                        validator: _validateEmail,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -258,4 +256,5 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       ),
     );
   }
+
 }

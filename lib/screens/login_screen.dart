@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:walletko/screens/registration_screen.dart';
+import 'package:walletko/utils/custom_page_route.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -23,13 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _navigateToRegistration() {
     Navigator.of(context).push(
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => const RegistrationScreen(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return child; // The Hero widget will handle the transition
-        },
-        transitionDuration: const Duration(milliseconds: 500),
-      ),
+      FadePageRoute(child: const RegistrationScreen()),
     );
   }
 
@@ -50,11 +45,19 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
-      // On success, the auth state listener will handle navigation.
+      // On success, AuthWrapper will handle navigation.
     } on FirebaseAuthException catch (e) {
+      String message;
+      if (e.code == 'user-not-found' || e.code == 'wrong-password') {
+        message = 'Invalid email or password.';
+      } else if (e.code == 'network-request-failed') {
+        message = 'Slow or no internet connection. Please try again.';
+      } else {
+        message = 'An error occurred. Please try again.';
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Login Failed: ${e.message}')),
+          SnackBar(content: Text(message), backgroundColor: Colors.red),
         );
       }
     } finally {

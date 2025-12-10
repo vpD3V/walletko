@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 class BillPaymentScreen extends StatefulWidget {
   final String billerCategory;
@@ -17,6 +16,8 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
   final _amountController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
+  String? _selectedInternetProvider;
+  final List<String> _internetProviders = ['PLDT', 'Converge', 'Globe Fiber', 'Sky Fiber'];
 
   @override
   void dispose() {
@@ -64,21 +65,26 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
           throw Exception('Insufficient balance.');
         }
 
-        // Deduct balance
         transaction.update(userDocRef, {'balance': userBalance - amount});
 
-        // Record transaction
+        String details = 'Paid bill for ${widget.billerCategory}';
+        if (widget.billerCategory == 'Internet' && _selectedInternetProvider != null) {
+          details = 'Paid $_selectedInternetProvider bill for Account No. ${_accountNumberController.text}';
+        } else {
+          details = 'Paid ${widget.billerCategory} bill for Account No. ${_accountNumberController.text}';
+        }
+
         final txRef = userDocRef.collection('transactions').doc();
         transaction.set(txRef, {
           'type': 'bill_payment',
           'amount': amount,
-          'details': 'Paid bill for ${widget.billerCategory}',
+          'details': details,
           'timestamp': FieldValue.serverTimestamp(),
         });
       });
 
       if (mounted) {
-        Navigator.of(context).pop(); 
+        Navigator.of(context).popUntil((route) => route.isFirst);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Bill paid successfully!'),
@@ -109,15 +115,54 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
     }
   }
 
+  Widget _buildSpecificFields() {
+    switch (widget.billerCategory) {
+      case 'Electricity':
+        return TextFormField(
+          controller: _accountNumberController,
+          decoration: const InputDecoration(labelText: 'Meralco Customer Account Number (CAN)'),
+          keyboardType: TextInputType.number,
+          validator: (value) => value!.isEmpty ? 'Please enter your CAN' : null,
+        );
+      case 'Internet':
+        return Column(
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: _selectedInternetProvider,
+              decoration: const InputDecoration(labelText: 'Select Provider'),
+              items: _internetProviders.map((String provider) {
+                return DropdownMenuItem<String>(value: provider, child: Text(provider));
+              }).toList(),
+              onChanged: (newValue) {
+                setState(() {
+                  _selectedInternetProvider = newValue;
+                });
+              },
+              validator: (value) => value == null ? 'Please select a provider' : null,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _accountNumberController,
+              decoration: const InputDecoration(labelText: 'Account Number'),
+              keyboardType: TextInputType.number,
+              validator: (value) => value!.isEmpty ? 'Please enter account number' : null,
+            ),
+          ],
+        );
+      default:
+        return TextFormField(
+          controller: _accountNumberController,
+          decoration: const InputDecoration(labelText: 'Account Number'),
+          validator: (value) => value!.isEmpty ? 'Please enter account number' : null,
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final NumberFormat currencyFormatter = NumberFormat('#,##0.00', 'en_US');
-
     return Scaffold(
       appBar: AppBar(
         title: Text('Pay for ${widget.billerCategory}'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -125,29 +170,11 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
           key: _formKey,
           child: Column(
             children: [
-              TextFormField(
-                controller: _accountNumberController,
-                decoration: const InputDecoration(
-                  labelText: 'Account Number',
-                  prefixIcon: Icon(Icons.person),
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter an account number.';
-                  }
-                  return null;
-                },
-              ),
+              _buildSpecificFields(),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _amountController,
-                decoration: InputDecoration(
-                  labelText: 'Amount',
-                  prefixIcon: const Icon(Icons.money),
-                  hintText: currencyFormatter.format(0), // Hint with formatted zero
-                  border: const OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'Amount', prefixText: '₱ '),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 validator: (value) {
                   if (value == null || value.isEmpty || double.tryParse(value) == null || double.parse(value) <= 0) {
@@ -156,21 +183,24 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: 32),
+              const Spacer(),
               if (_isLoading)
                 const CircularProgressIndicator()
               else
-                ElevatedButton(
-                  onPressed: _payBill,
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 50),
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _payBill,
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
+                    child: const Text('Pay Bill'),
                   ),
-                  child: const Text('Pay Bill'),
                 ),
             ],
           ),

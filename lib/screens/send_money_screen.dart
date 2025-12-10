@@ -217,7 +217,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _sendMoney,
+                    onPressed: _isLoading ? null : _sendMoney,
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       backgroundColor: Colors.green,

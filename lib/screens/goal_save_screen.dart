@@ -22,6 +22,12 @@ class _GoalSaveScreenState extends State<GoalSaveScreen> {
     super.dispose();
   }
 
+  Future<void> _refreshData() async {
+    // This is a dummy refresh. The StreamBuilder will automatically update with new data.
+    await Future.delayed(const Duration(seconds: 1));
+    setState(() {});
+  }
+
   Future<void> _createGoal() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -51,7 +57,6 @@ class _GoalSaveScreenState extends State<GoalSaveScreen> {
     final amountController = TextEditingController();
     final formKey = GlobalKey<FormState>();
     final currentUser = FirebaseAuth.instance.currentUser;
-    final NumberFormat currencyFormatter = NumberFormat('#,##0.00', 'en_US');
 
     if (currentUser == null) return;
 
@@ -89,7 +94,7 @@ class _GoalSaveScreenState extends State<GoalSaveScreen> {
                 });
 
                 if (mounted) {
-                  Navigator.of(context).pop();
+                  Navigator.of( context).pop();
                 }
               }
             },
@@ -127,62 +132,65 @@ class _GoalSaveScreenState extends State<GoalSaveScreen> {
       ),
       body: currentUser == null
           ? const Center(child: Text("Please log in."))
-          : StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(currentUser.uid)
-                  .collection('goals')
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          : RefreshIndicator(
+              onRefresh: _refreshData,
+              child: StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(currentUser.uid)
+                    .collection('goals')
+                    .snapshots(),
+                builder: (context, snapshot) {
+                  if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
-                return ListView.builder(
-                  itemCount: snapshot.data!.docs.length,
-                  itemBuilder: (context, index) {
-                    final goal = snapshot.data!.docs[index];
-                    final currentAmount = (goal['currentAmount'] as num).toDouble();
-                    final targetAmount = (goal['targetAmount'] as num).toDouble();
-                    final progress = targetAmount > 0 ? currentAmount / targetAmount : 0.0;
+                  return ListView.builder(
+                    itemCount: snapshot.data!.docs.length,
+                    itemBuilder: (context, index) {
+                      final goal = snapshot.data!.docs[index];
+                      final currentAmount = (goal['currentAmount'] as num).toDouble();
+                      final targetAmount = (goal['targetAmount'] as num).toDouble();
+                      final progress = targetAmount > 0 ? currentAmount / targetAmount : 0.0;
 
-                    return Dismissible(
-                      key: Key(goal.id),
-                      direction: DismissDirection.endToStart,
-                      onDismissed: (direction) {
-                        _deleteGoal(goal.reference, currentAmount);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('${goal['name']} deleted and funds returned.')),
-                        );
-                      },
-                      background: Container(
-                        color: Colors.red,
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: const Icon(Icons.delete, color: Colors.white),
-                      ),
-                      child: Card(
-                        margin: const EdgeInsets.all(8.0),
-                        child: ListTile(
-                          title: Text(goal['name']),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 4),
-                              Text('₱${currencyFormatter.format(currentAmount)} / ₱${currencyFormatter.format(targetAmount)}'),
-                              const SizedBox(height: 4),
-                              LinearProgressIndicator(
-                                value: progress,
-                                backgroundColor: Colors.grey[300],
-                                valueColor: const AlwaysStoppedAnimation<Color>(Colors.green),
-                              ),
-                            ],
-                          ),
-                          onTap: () => _depositToGoal(goal.reference, currentAmount),
+                      return Dismissible(
+                        key: Key(goal.id),
+                        direction: DismissDirection.endToStart,
+                        onDismissed: (direction) {
+                          _deleteGoal(goal.reference, currentAmount);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('${goal['name']} deleted and funds returned.')),
+                          );
+                        },
+                        background: Container(
+                          color: Colors.red,
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: const Icon(Icons.delete, color: Colors.white),
                         ),
-                      ),
-                    );
-                  },
-                );
-              },
+                        child: Card(
+                          margin: const EdgeInsets.all(8.0),
+                          child: ListTile(
+                            title: Text(goal['name']),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 4),
+                                Text('₱${currencyFormatter.format(currentAmount)} / ₱${currencyFormatter.format(targetAmount)}'),
+                                const SizedBox(height: 4),
+                                LinearProgressIndicator(
+                                  value: progress,
+                                  backgroundColor: Colors.grey[300],
+                                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.green),
+                                ),
+                              ],
+                            ),
+                            onTap: () => _depositToGoal(goal.reference, currentAmount),
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {

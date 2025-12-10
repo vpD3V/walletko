@@ -14,6 +14,7 @@ class PinAuthScreen extends StatefulWidget {
 class _PinAuthScreenState extends State<PinAuthScreen> {
   final _pinController = TextEditingController();
   String? _errorMessage;
+  bool _isLoading = false;
   final LocalAuthentication auth = LocalAuthentication();
   bool _canCheckBiometrics = false;
 
@@ -29,7 +30,6 @@ class _PinAuthScreenState extends State<PinAuthScreen> {
       canCheckBiometrics = await auth.canCheckBiometrics;
     } catch (e) {
       canCheckBiometrics = false;
-      print("Error checking biometrics: $e");
     }
     if (mounted) {
       setState(() {
@@ -52,7 +52,6 @@ class _PinAuthScreenState extends State<PinAuthScreen> {
         ),
       );
     } catch (e) {
-      print("Error authenticating with biometrics: $e");
     }
     if (mounted) {
       if (authenticated) {
@@ -66,19 +65,45 @@ class _PinAuthScreenState extends State<PinAuthScreen> {
   }
 
   Future<void> _verifyPin() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
 
-    final userDoc = await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).get();
-    final correctPin = userDoc.data()?['pin'];
+    try {
+      final userDoc = await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).get();
+      final userData = userDoc.data();
 
-    if (_pinController.text == correctPin) {
-      _navigateToMainScreen();
-    } else {
+      if (userData == null || !userData.containsKey('pin')) {
+        setState(() {
+          _errorMessage = 'No PIN set for this account. Please re-register.';
+        });
+        return;
+      }
+
+      final correctPin = userData['pin'];
+
+      if (_pinController.text == correctPin) {
+        _navigateToMainScreen();
+      } else {
+        setState(() {
+          _errorMessage = 'Incorrect PIN. Please try again.';
+        });
+        _pinController.clear();
+      }
+    } catch (e) {
       setState(() {
-        _errorMessage = 'Incorrect PIN. Please try again.';
+        _errorMessage = 'Could not verify PIN. Please check your internet connection.';
       });
-      _pinController.clear();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -113,13 +138,16 @@ class _PinAuthScreenState extends State<PinAuthScreen> {
                 style: const TextStyle(fontSize: 24, letterSpacing: 12),
               ),
               const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _verifyPin,
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 50),
+              if (_isLoading)
+                const CircularProgressIndicator()
+              else
+                ElevatedButton(
+                  onPressed: _verifyPin,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 50),
+                  ),
+                  child: const Text('Unlock'),
                 ),
-                child: const Text('Unlock'),
-              ),
               if (_canCheckBiometrics) ...[
                 const SizedBox(height: 16),
                 TextButton.icon(

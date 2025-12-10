@@ -4,6 +4,7 @@ import 'package:walletko/screens/inbox_screen.dart';
 import 'package:walletko/screens/profile_screen.dart';
 import 'package:walletko/screens/qr_scanner_screen.dart';
 import 'package:walletko/screens/transaction_history_screen.dart';
+import 'package:walletko/utils/custom_page_route.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -50,7 +51,7 @@ class _MainScreenState extends State<MainScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-           Navigator.push(context, MaterialPageRoute(builder: (context) => const QrScannerScreen()));
+           Navigator.push(context, FadePageRoute(child: const QrScannerScreen()));
         },
         backgroundColor: Colors.green,
         child: const Icon(Icons.qr_code_scanner, color: Colors.white),
