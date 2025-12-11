@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:walletko/screens/main_screen.dart';
+import 'package:walletko/screens/re_authenticate_screen.dart';
 
 class PinAuthScreen extends StatefulWidget {
   const PinAuthScreen({super.key});
@@ -46,12 +47,9 @@ class _PinAuthScreenState extends State<PinAuthScreen> {
     try {
       authenticated = await auth.authenticate(
         localizedReason: 'Scan your fingerprint or face to unlock WalletKo',
-        options: const AuthenticationOptions(
-          stickyAuth: true,
-          biometricOnly: true,
-        ),
       );
     } catch (e) {
+      // Handle error
     }
     if (mounted) {
       if (authenticated) {
@@ -107,6 +105,13 @@ class _PinAuthScreenState extends State<PinAuthScreen> {
     }
   }
 
+  void _handleForgotPin() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const ReAuthenticateScreen()),
+    );
+  }
+
   void _navigateToMainScreen() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (context) => const MainScreen()),
@@ -148,14 +153,24 @@ class _PinAuthScreenState extends State<PinAuthScreen> {
                   ),
                   child: const Text('Unlock'),
                 ),
-              if (_canCheckBiometrics) ...[
-                const SizedBox(height: 16),
-                TextButton.icon(
-                  onPressed: _authenticateWithBiometrics,
-                  icon: const Icon(Icons.fingerprint),
-                  label: const Text('Use Biometrics'),
-                ),
-              ],
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  if (_canCheckBiometrics)
+                    TextButton.icon(
+                      onPressed: _authenticateWithBiometrics,
+                      icon: const Icon(Icons.fingerprint),
+                      label: const Text('Use Biometrics'),
+                    )
+                  else
+                    const SizedBox(), // Placeholder to keep alignment
+                  TextButton(
+                    onPressed: _handleForgotPin,
+                    child: const Text('Forgot PIN?'),
+                  ),
+                ],
+              ),
             ],
           ),
         ),

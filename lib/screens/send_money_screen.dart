@@ -96,7 +96,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         transaction.set(senderTxRef, {
           'type': 'sent',
           'amount': amount,
-          'details': 'Sent to ${recipientData['fullName'] ?? recipientEmail}',
+          'details': 'Sent to ${recipientEmail}',
           'timestamp': FieldValue.serverTimestamp(),
         });
 
@@ -104,7 +104,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         transaction.set(recipientTxRef, {
           'type': 'received',
           'amount': amount,
-          'details': 'Received from ${senderData['fullName'] ?? 'a user'}' ,
+          'details': 'Received from ${senderData['email'] ?? 'a user'}' ,
           'timestamp': FieldValue.serverTimestamp(),
         });
       });

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:walletko/screens/re_authenticate_screen.dart';
 
 class AccountSettingsScreen extends StatefulWidget {
   const AccountSettingsScreen({super.key});
@@ -125,12 +126,24 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                 decoration: const InputDecoration(labelText: 'Full Name'),
                 validator: (value) => value!.isEmpty ? 'Please enter your full name' : null,
               ),
-              const SizedBox(height: 20),
+              const   SizedBox(height: 20),
               ElevatedButton(
                 onPressed: _updateProfile,
                 child: const Text('Update Profile'),
               ),
               const Divider(height: 40),
+              ListTile(
+                leading: const Icon(Icons.pin),
+                title: const Text('Change PIN'),
+                subtitle: const Text('Update your 6-digit transaction PIN'),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const ReAuthenticateScreen()),
+                  );
+                },
+              ),
+              const Divider(),
               ListTile(
                 leading: const Icon(Icons.password),
                 title: const Text('Reset Password'),

@@ -12,6 +12,8 @@ class TransactionHistoryScreen extends StatefulWidget {
 
 class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
+  int _transactionCount = 0;
+  bool _isFirstLoad = true;
 
   @override
   void initState() {
@@ -42,11 +44,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> wit
     return Scaffold(
       appBar: AppBar(
         title: const Text('Transaction History'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: Colors.black,
       ),
-      backgroundColor: Colors.grey[100],
       body: userId == null
           ? const Center(child: Text('Please log in to see your history.'))
           : RefreshIndicator(
@@ -70,6 +68,17 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> wit
                       ),
                     );
                   }
+
+                  // In-app notification logic
+                  if (!_isFirstLoad && snapshot.data!.docs.length > _transactionCount) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('You have a new transaction!')),
+                      );
+                    });
+                  }
+                  _transactionCount = snapshot.data!.docs.length;
+                  _isFirstLoad = false;
 
                   final transactions = snapshot.data!.docs;
 
@@ -97,9 +106,6 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> wit
                             ),
                           ),
                           child: Card(
-                            elevation: 1.0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            margin: const EdgeInsets.symmetric(vertical: 8.0),
                             child: ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: isSender ? Colors.red[100] : Colors.green[100],

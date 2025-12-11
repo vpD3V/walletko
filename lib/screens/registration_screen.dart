@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:walletko/screens/verify_email_screen.dart';
+import 'package:walletko/utils/dialog_utils.dart';
 
 class RegistrationScreen extends StatefulWidget {
   const RegistrationScreen({super.key});
@@ -18,6 +19,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _confirmPasswordController = TextEditingController();
   final _pinController = TextEditingController();
   bool _isLoading = false;
+  bool _isPasswordVisible = false;
+  bool _isConfirmPasswordVisible = false;
 
   @override
   void dispose() {
@@ -43,23 +46,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   Future<void> _registerUser() async {
     if (_passwordController.text != _confirmPasswordController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Passwords do not match.")),
-      );
+      DialogUtils.showErrorDialog(context, message: "Passwords do not match.");
       return;
     }
 
     if (_pinController.text.length != 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("PIN must be 6 digits.")),
-      );
+      DialogUtils.showErrorDialog(context, message: "PIN must be 6 digits.");
       return;
     }
 
-    if (_validateEmail(_emailController.text.trim()) != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_validateEmail(_emailController.text.trim())!)),
-      );
+    final emailError = _validateEmail(_emailController.text.trim());
+    if (emailError != null) {
+      DialogUtils.showErrorDialog(context, message: emailError);
       return;
     }
 
@@ -67,9 +65,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         _emailController.text.isEmpty ||
         _phoneController.text.isEmpty ||
         _passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill all fields.")),
-      );
+      DialogUtils.showErrorDialog(context, message: "Please fill all fields.");
       return;
     }
 
@@ -106,9 +102,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       }
     } on FirebaseAuthException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Registration Failed: ${e.message}")),
-        );
+        DialogUtils.showErrorDialog(context, title: "Registration Failed", message: e.message ?? "An unknown error occurred.");
       }
     } finally {
       if (mounted) {
@@ -127,7 +121,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           Hero(
             tag: 'background_hero',
             child: Container(
-              color: Colors.green,
+              color: Theme.of(context).primaryColor,
               height: MediaQuery.of(context).size.height,
               width: MediaQuery.of(context).size.width,
             ),
@@ -157,7 +151,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Full Name',
                           prefixIcon: Icon(Icons.person),
-                          border: OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -166,7 +159,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Email Address',
                           prefixIcon: Icon(Icons.email),
-                          border: OutlineInputBorder(),
                         ),
                         keyboardType: TextInputType.emailAddress,
                         validator: _validateEmail,
@@ -178,7 +170,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           labelText: 'Mobile Number',
                           prefixIcon: Icon(Icons.phone_android),
                           prefixText: '+63 ',
-                          border: OutlineInputBorder(),
                           counterText: "",
                         ),
                         keyboardType: TextInputType.phone,
@@ -187,22 +178,40 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _passwordController,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Password',
-                          prefixIcon: Icon(Icons.lock_outline),
-                          border: OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _isPasswordVisible ? Icons.visibility_off : Icons.visibility,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _isPasswordVisible = !_isPasswordVisible;
+                              });
+                            },
+                          ),
                         ),
-                        obscureText: true,
+                        obscureText: !_isPasswordVisible,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _confirmPasswordController,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Confirm Password',
-                          prefixIcon: Icon(Icons.lock),
-                          border: OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.lock),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _isConfirmPasswordVisible ? Icons.visibility_off : Icons.visibility,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _isConfirmPasswordVisible = !_isConfirmPasswordVisible;
+                              });
+                            },
+                          ),
                         ),
-                        obscureText: true,
+                        obscureText: !_isConfirmPasswordVisible,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -210,7 +219,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         decoration: const InputDecoration(
                           labelText: '6-Digit PIN',
                           prefixIcon: Icon(Icons.pin),
-                          border: OutlineInputBorder(),
                         ),
                         keyboardType: TextInputType.number,
                         maxLength: 6,
@@ -220,17 +228,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       if (_isLoading)
                         const CircularProgressIndicator()
                       else
-                        ElevatedButton(
-                          onPressed: _registerUser,
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size(double.infinity, 50),
-                            backgroundColor: Colors.green,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(30),
-                            ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _registerUser,
+                            child: const Text('Register'),
                           ),
-                          child: const Text('Register'),
                         ),
                       const SizedBox(height: 16),
                       Row(
@@ -239,10 +242,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           const Text("Already have an account?"),
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(),
-                            child: const Text(
-                              'Login',
-                              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
-                            ),
+                            child: const Text('Login'),
                           ),
                         ],
                       ),
@@ -256,5 +256,4 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       ),
     );
   }
-
 }

@@ -62,10 +62,8 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
   }
 
   Future<void> _refreshData() async {
-    // This is a dummy refresh. The StreamBuilder will automatically update with new data.
-    // In a real app, you might re-fetch data from an API here.
     await Future.delayed(const Duration(seconds: 1));
-    setState(() {}); // This will trigger a rebuild of the StreamBuilder
+    setState(() {});
   }
 
   @override
@@ -98,7 +96,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
           final isVerified = userData['verificationStatus'] == 'Fully Verified';
 
           return SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(), // Ensure scrolling is always enabled for RefreshIndicator
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16.0),
             child: FadeTransition(
               opacity: _fadeAnimation,

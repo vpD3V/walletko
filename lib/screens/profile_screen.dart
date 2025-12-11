@@ -1,13 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:walletko/screens/account_settings_screen.dart';
 import 'package:walletko/screens/account_verification_screen.dart';
 import 'package:walletko/screens/help_support_screen.dart';
 import 'package:walletko/screens/linked_accounts_screen.dart';
 import 'package:walletko/screens/login_screen.dart';
 import 'package:walletko/screens/my_qr_screen.dart';
 import 'package:walletko/screens/notification_settings_screen.dart';
+import 'package:walletko/screens/personal_information_screen.dart';
 import 'package:walletko/screens/transaction_limits_screen.dart';
 import 'package:walletko/utils/custom_page_route.dart';
 
@@ -43,13 +43,6 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     final currentUser = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-      appBar: AppBar(
-        title: const Text('Profile'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: Colors.black,
-      ),
       body: currentUser == null
           ? const Center(child: Text('Not logged in.'))
           : StreamBuilder<DocumentSnapshot>(
@@ -64,6 +57,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
 
                 final userData = snapshot.data!.data() as Map<String, dynamic>;
                 final verificationStatus = userData['verificationStatus'] ?? 'Unverified';
+                final isVerified = verificationStatus == 'Fully Verified';
 
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 24.0),
@@ -73,30 +67,67 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
 
                     // Domain Content
                     _buildSectionTitle('Wallet'),
-                    _buildProfileOption(context, Icons.account_balance_wallet_outlined, 'Linked Accounts / Cards', () {
-                      Navigator.push(context, FadePageRoute(child: const LinkedAccountsScreen()));
-                    }, 0),
-                    _buildProfileOption(context, Icons.qr_code_2_outlined, 'My QR Code', () {
-                      Navigator.push(context, FadePageRoute(child: const MyQrScreen()));
-                    }, 1),
-                    _buildProfileOption(context, Icons.rule_outlined, 'Transaction Limits', () {
-                      Navigator.push(context, FadePageRoute(child: const TransactionLimitsScreen()));
-                    }, 2),
+                    _buildProfileOption(
+                      context,
+                      Icons.account_balance_wallet_outlined,
+                      'Linked Accounts / Cards',
+                      isVerified,
+                      () => Navigator.push(context, FadePageRoute(child: const LinkedAccountsScreen())),
+                      0,
+                    ),
+                    _buildProfileOption(
+                      context,
+                      Icons.qr_code_2_outlined,
+                      'My QR Code',
+                      isVerified,
+                      () => Navigator.push(context, FadePageRoute(child: const MyQrScreen())),
+                      1,
+                    ),
+                    _buildProfileOption(
+                      context,
+                      Icons.rule_outlined,
+                      'Transaction Limits',
+                      isVerified,
+                      () => Navigator.push(context, FadePageRoute(child: const TransactionLimitsScreen())),
+                      2,
+                    ),
                     
                     const SizedBox(height: 20),
 
                     // Non-Domain Content
                     _buildSectionTitle('Account & Settings'),
-                    _buildProfileOption(context, Icons.person_outline, 'Personal Information', () {
-                      Navigator.push(context, FadePageRoute(child: const AccountSettingsScreen()));
-                    }, 3),
-                    _buildProfileOption(context, Icons.notifications_outlined, 'Notification Preferences', () {
-                      Navigator.push(context, FadePageRoute(child: const NotificationSettingsScreen()));
-                    }, 4),
-                    _buildProfileOption(context, Icons.lock_outline, 'Privacy & Security', null, 5),
-                    _buildProfileOption(context, Icons.help_outline, 'Help & Support', () {
-                      Navigator.push(context, FadePageRoute(child: const HelpSupportScreen()));
-                    }, 6),
+                    _buildProfileOption(
+                      context,
+                      Icons.person_outline,
+                      'Personal Information',
+                      true, // Always available
+                      () => Navigator.push(context, FadePageRoute(child: const PersonalInformationScreen())),
+                      3,
+                    ),
+                    _buildProfileOption(
+                      context,
+                      Icons.notifications_outlined,
+                      'Notification Preferences',
+                      true, // Always available
+                      () => Navigator.push(context, FadePageRoute(child: const NotificationSettingsScreen())),
+                      4,
+                    ),
+                    _buildProfileOption(
+                      context,
+                      Icons.lock_outline,
+                      'Privacy & Security',
+                      true, // Always available, but will show "coming soon"
+                      null, // No screen to navigate to yet
+                      5,
+                    ),
+                    _buildProfileOption(
+                      context,
+                      Icons.help_outline,
+                      'Help & Support',
+                      true, // Always available
+                      () => Navigator.push(context, FadePageRoute(child: const HelpSupportScreen())),
+                      6,
+                    ),
                     
                     const Divider(height: 40),
                     _buildLogoutButton(context),
@@ -120,20 +151,21 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
           const SizedBox(height: 16),
           Text(
             userData['fullName'] ?? 'No Name',
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           Text(
             userData['email'] ?? 'No Email',
-            style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.grey[600]),
           ),
           const SizedBox(height: 16),
           if (verificationStatus != 'Fully Verified')
-            ElevatedButton(
+            ElevatedButton.icon(
               onPressed: () {
                 Navigator.push(context, FadePageRoute(child: const AccountVerificationScreen()));
               },
-              child: const Text('Verify Account'),
+              icon: const Icon(Icons.verified_user_outlined),
+              label: const Text('Verify Account'),
             )
           else
             const Row(
@@ -154,16 +186,12 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       child: Text(
         title.toUpperCase(),
-        style: TextStyle(
-          color: Colors.grey[600],
-          fontWeight: FontWeight.bold,
-          fontSize: 14,
-        ),
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Colors.grey[600]),
       ),
     );
   }
 
-  Widget _buildProfileOption(BuildContext context, IconData icon, String title, VoidCallback? onTap, int index) {
+  Widget _buildProfileOption(BuildContext context, IconData icon, String title, bool isEnabled, VoidCallback? onTap, int index) {
     return FadeTransition(
       opacity: _animationController,
       child: SlideTransition(
@@ -179,15 +207,26 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         ),
         child: Card(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
-            leading: Icon(icon, color: Colors.grey[700]),
-            title: Text(title),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onTap ?? () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('$title feature coming soon!')),
-              );
+            leading: Icon(icon, color: isEnabled ? Colors.grey[700] : Colors.grey[400]),
+            title: Text(title, style: TextStyle(color: isEnabled ? Colors.black87 : Colors.grey[500])),
+            trailing: Icon(Icons.chevron_right, color: isEnabled ? Colors.grey[700] : Colors.grey[400]),
+            onTap: () {
+              if (isEnabled) {
+                if (onTap != null) {
+                  onTap();
+                } else {
+                  // This is for features that are enabled but not yet implemented
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('$title feature coming soon!')),
+                  );
+                }
+              } else {
+                // This is for features that require verification
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Verify your account to use this feature.')),
+                );
+              }
             },
           ),
         ),

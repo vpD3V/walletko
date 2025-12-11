@@ -13,6 +13,8 @@ class InboxScreen extends StatefulWidget {
 class _InboxScreenState extends State<InboxScreen> with SingleTickerProviderStateMixin {
   final _currentUser = FirebaseAuth.instance.currentUser;
   late AnimationController _animationController;
+  int _requestCount = 0;
+  bool _isFirstLoad = true;
 
   @override
   void initState() {
@@ -42,19 +44,43 @@ class _InboxScreenState extends State<InboxScreen> with SingleTickerProviderStat
     if (approve) {
       final amount = requestData['amount'] as double;
       final requesterId = requestData['requesterId'];
+      final requesterEmail = requestData['requesterEmail'] ?? 'a user';
+      
       final senderRef = FirebaseFirestore.instance.collection('users').doc(_currentUser!.uid);
       final receiverRef = FirebaseFirestore.instance.collection('users').doc(requesterId);
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final senderSnapshot = await transaction.get(senderRef);
-        final newSenderBalance = (senderSnapshot.data()!['balance'] ?? 0.0) - amount;
+        final senderData = senderSnapshot.data() as Map<String, dynamic>;
+        final newSenderBalance = (senderData['balance'] ?? 0.0) - amount;
         if (newSenderBalance < 0) throw Exception('Insufficient balance');
 
         final receiverSnapshot = await transaction.get(receiverRef);
         final newReceiverBalance = (receiverSnapshot.data()!['balance'] ?? 0.0) + amount;
 
+        // Update balances
         transaction.update(senderRef, {'balance': newSenderBalance});
         transaction.update(receiverRef, {'balance': newReceiverBalance});
+
+        // Create transaction record for the sender (the one approving)
+        final senderTxRef = senderRef.collection('transactions').doc();
+        transaction.set(senderTxRef, {
+          'type': 'sent',
+          'amount': amount,
+          'details': 'Sent to $requesterEmail',
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+
+        // Create transaction record for the receiver (the one who requested)
+        final receiverTxRef = receiverRef.collection('transactions').doc();
+        transaction.set(receiverTxRef, {
+          'type': 'received',
+          'amount': amount,
+          'details': 'Received from ${senderData['email'] ?? 'a user'}',
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+
+        // Update the request status
         transaction.update(requestRef, {'status': 'approved'});
       });
     } else {
@@ -90,6 +116,17 @@ class _InboxScreenState extends State<InboxScreen> with SingleTickerProviderStat
                   if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                     return const Center(child: Text('No pending requests.'));
                   }
+
+                  // In-app notification logic
+                  if (!_isFirstLoad && snapshot.data!.docs.length > _requestCount) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('You have a new payment request!')),
+                      );
+                    });
+                  }
+                  _requestCount = snapshot.data!.docs.length;
+                  _isFirstLoad = false;
 
                   return ListView.builder(
                     padding: const EdgeInsets.all(8.0),

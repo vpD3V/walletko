@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:walletko/data/load_promos.dart';
+import 'package:walletko/models/load_promo_model.dart';
 
 class LoadScreen extends StatefulWidget {
   const LoadScreen({super.key});
@@ -13,10 +16,12 @@ class LoadScreen extends StatefulWidget {
 class _LoadScreenState extends State<LoadScreen> {
   final _phoneController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  double? _selectedLoadAmount;
+  LoadPromo? _selectedPromo;
+  String? _selectedNetwork;
   bool _isLoading = false;
 
-  final List<double> _loadAmounts = [10.0, 20.0, 50.0, 100.0, 200.0, 300.0];
+  final List<String> _networks = ['Globe', 'TM', 'GOMO', 'Smart', 'TNT', 'DITO'];
+  List<LoadPromo> _filteredPromos = [];
 
   @override
   void dispose() {
@@ -24,8 +29,20 @@ class _LoadScreenState extends State<LoadScreen> {
     super.dispose();
   }
 
+  void _updateFilteredPromos(String? network) {
+    setState(() {
+      _selectedNetwork = network;
+      _selectedPromo = null; // Reset selected promo when network changes
+      if (network != null) {
+        _filteredPromos = allLoadPromos.where((promo) => promo.network == network).toList();
+      } else {
+        _filteredPromos = [];
+      }
+    });
+  }
+
   Future<void> _buyLoad() async {
-    if (!_formKey.currentState!.validate() || _selectedLoadAmount == null) {
+    if (!_formKey.currentState!.validate() || _selectedPromo == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please complete all fields.')),
       );
@@ -36,7 +53,8 @@ class _LoadScreenState extends State<LoadScreen> {
       _isLoading = true;
     });
 
-    final amount = _selectedLoadAmount!;
+    final amount = _selectedPromo!.price;
+    final promoName = _selectedPromo!.name;
     final currentUser = FirebaseAuth.instance.currentUser;
 
     if (currentUser == null) {
@@ -67,7 +85,7 @@ class _LoadScreenState extends State<LoadScreen> {
         transaction.set(txRef, {
           'type': 'load',
           'amount': amount,
-          'details': 'Bought load for +63${_phoneController.text}',
+          'details': 'Bought $promoName for +63${_phoneController.text}',
           'timestamp': FieldValue.serverTimestamp(),
         });
       });
@@ -111,82 +129,111 @@ class _LoadScreenState extends State<LoadScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Buy Load'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: Colors.black,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextFormField(
+      body: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: TextFormField(
                 controller: _phoneController,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Mobile Number',
                   prefixText: '+63 ',
-                  prefixIcon: const Icon(Icons.phone_android_outlined),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
+                  prefixIcon: Icon(Icons.phone_android_outlined),
+                  counterText: "",
                 ),
                 keyboardType: TextInputType.phone,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
                 maxLength: 10,
                 validator: (value) {
-                  if (value == null || value.isEmpty || value.length != 10) {
-                    return 'Please enter a valid 10-digit number.';
+                  if (value == null || value.isEmpty) {
+                    return 'Please enter a mobile number.';
+                  }
+                  if (value.length != 10) {
+                    return 'Must be a 10-digit number.';
+                  }
+                  if (value[0] != '9') {
+                    return 'Number must start with 9.';
                   }
                   return null;
                 },
               ),
-              const SizedBox(height: 24),
-              const Text('Select Load Amount', style: TextStyle(fontSize: 16, color: Colors.grey)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8.0,
-                runSpacing: 8.0,
-                children: _loadAmounts.map((amount) {
-                  final isSelected = _selectedLoadAmount == amount;
-                  return ChoiceChip(
-                    label: Text('₱${currencyFormatter.format(amount)}'),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      setState(() {
-                        _selectedLoadAmount = selected ? amount : null;
-                      });
-                    },
-                    selectedColor: Colors.green,
-                    labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.0),
+              child: Text('Select Network', style: TextStyle(fontSize: 16, color: Colors.grey)),
+            ),
+            SizedBox(
+              height: 50,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                children: _networks.map((network) {
+                  final isSelected = _selectedNetwork == network;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                    child: ChoiceChip(
+                      label: Text(network),
+                      selected: isSelected,
+                      onSelected: (selected) => _updateFilteredPromos(selected ? network : null),
+                      selectedColor: Theme.of(context).primaryColor,
+                      labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black),
+                    ),
                   );
                 }).toList(),
               ),
-              const Spacer(),
-              if (_isLoading)
-                const Center(child: CircularProgressIndicator())
-              else
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _buyLoad,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+            ),
+            const SizedBox(height: 16),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.0),
+              child: Text('Select Promo', style: TextStyle(fontSize: 16, color: Colors.grey)),
+            ),
+            Expanded(
+              child: _selectedNetwork == null
+                  ? const Center(child: Text('Please select a network first.'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                      itemCount: _filteredPromos.length,
+                      itemBuilder: (context, index) {
+                        final promo = _filteredPromos[index];
+                        final isSelected = _selectedPromo == promo;
+                        return Card(
+                          color: isSelected ? Colors.green[50] : null,
+                          child: ListTile(
+                            title: Text(promo.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text(promo.description),
+                            trailing: Text(
+                              '₱${currencyFormatter.format(promo.price)}',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                            onTap: () {
+                              setState(() {
+                                _selectedPromo = promo;
+                              });
+                            },
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _buyLoad,
+                        child: const Text('Buy Load'),
                       ),
                     ),
-                    child: const Text('Buy Load', style: TextStyle(fontSize: 18)),
-                  ),
-                ),
-              const SizedBox(height: 16),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
